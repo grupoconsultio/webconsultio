@@ -28,6 +28,7 @@ const Navbar = () => {
   const navLinks = [
     { name: 'Nosotros', href: '#about' },
     { name: 'Servicios', href: '#services' },
+    { name: 'Informes', href: '/informes' },
     { name: 'Contacto', href: '#contact' },
   ];
 

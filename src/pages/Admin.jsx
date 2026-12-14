@@ -42,9 +42,11 @@ import {
   Send,
   Phone,
   MessageSquare,
-  Copy
+  Copy,
+  BarChart3
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import AdminStatsModule from '../components/AdminStatsModule';
 
 import { db, storage } from '../firebase';
 import { collection, getDocs, addDoc, deleteDoc, doc, updateDoc, setDoc } from 'firebase/firestore';
@@ -1107,6 +1109,7 @@ const Admin = () => {
     ? [{ key: 'works', label: 'Trabajos', icon: Briefcase }]
     : [
       { key: 'works', label: 'Trabajos', icon: Briefcase },
+      { key: 'stats', label: 'Estadísticas & Tráfico', icon: BarChart3 },
       { key: 'contacts', label: 'Contactos & Reuniones', icon: Mail },
       { key: 'subscribers', label: 'Suscripciones Insights', icon: Send },
       { key: 'users', label: 'Usuarios', icon: ShieldCheck }
@@ -1300,6 +1303,7 @@ const Admin = () => {
             <div>
               <h1 className="text-2xl md:text-3xl font-display font-bold text-white flex items-center gap-3">
                 {activeTab === 'works' && <Briefcase className="text-[var(--color-brand-cyan)]" size={28} />}
+                {activeTab === 'stats' && <BarChart3 className="text-[var(--color-brand-lime)]" size={28} />}
                 {activeTab === 'contacts' && <Mail className="text-[var(--color-brand-cyan)]" size={28} />}
                 {activeTab === 'subscribers' && <Send className="text-emerald-400" size={28} />}
                 {activeTab === 'users' && <ShieldCheck className="text-purple-400" size={28} />}
@@ -1307,6 +1311,7 @@ const Admin = () => {
               </h1>
               <p className="text-sm text-brand-secondary mt-1">
                 {activeTab === 'works' && 'Gestión de carpetas de clientes, tableros interactivos y entrega de trabajos.'}
+                {activeTab === 'stats' && 'Medición de tráfico web, fuentes de origen, descargas de informes y gestión de publicaciones.'}
                 {activeTab === 'contacts' && 'Solicitudes recibidas desde el formulario web (Agendar Reunión y Contacto General).'}
                 {activeTab === 'subscribers' && 'Base de correos suscritos al newsletter mensual de Insights & Reportes.'}
                 {activeTab === 'users' && 'Administración de cuentas de acceso, credenciales y asignación de permisos.'}
@@ -2201,6 +2206,15 @@ const Admin = () => {
                 </table>
               </div>
 
+            </motion.div>
+          )}
+
+          {activeTab === 'stats' && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              <AdminStatsModule
+                contactsCount={contactsList.length}
+                subscribersCount={subscribersList.length}
+              />
             </motion.div>
           )}
 

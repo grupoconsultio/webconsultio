@@ -1,5 +1,5 @@
-import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect, useRef } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import About from './components/About';
@@ -9,6 +9,7 @@ import Footer from './components/Footer';
 import Admin from './pages/Admin';
 import AdminLogin from './pages/AdminLogin';
 import Demos from './pages/Demos';
+import Informes from './pages/Informes';
 import MapaIndicadores from './pages/MapaIndicadores';
 import EncuestaPapaDashboard from './pages/EncuestaPapaDashboard';
 import EncuestaSanLuisDashboard from './pages/EncuestaSanLuisDashboard';
@@ -18,6 +19,7 @@ import EncuestaIaMexicoDashboard from './pages/EncuestaIaMexicoDashboard';
 import TermsOfService from './pages/TermsOfService';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import { motion, useScroll, useSpring } from 'framer-motion';
+import { trackPageView } from './services/analyticsService';
 
 import Lenis from 'lenis';
 
@@ -87,9 +89,24 @@ const MainLanding = () => {
   );
 };
 
+function RouteTracker() {
+  const location = useLocation();
+  const lastTrackedRef = useRef('');
+
+  useEffect(() => {
+    const key = `${location.pathname}${location.search}`;
+    if (lastTrackedRef.current === key) return;
+    lastTrackedRef.current = key;
+    trackPageView(location.pathname, location.search);
+  }, [location.pathname, location.search]);
+
+  return null;
+}
+
 function App() {
   return (
     <div className="bg-brand-bg min-h-screen selection:bg-[var(--color-brand-cyan)] selection:text-[#041B1F] text-brand-accent font-sans">
+      <RouteTracker />
       <Routes>
         <Route path="/" element={<MainLanding />} />
         <Route path="/login" element={<LoginOrAdmin />} />
@@ -105,6 +122,7 @@ function App() {
         <Route path="/encuesta-ia" element={<EncuestaIaDashboard />} />
         <Route path="/admin/encuesta-ia-mexico" element={<ProtectedRoute><EncuestaIaMexicoDashboard /></ProtectedRoute>} />
         <Route path="/encuesta-ia-mexico" element={<EncuestaIaMexicoDashboard />} />
+        <Route path="/informes" element={<><Navbar /><Informes /><Footer /></>} />
         <Route path="/demos" element={<><Navbar /><Demos /><Footer /></>} />
         <Route path="/mapa" element={<ProtectedRoute><MapaIndicadores /></ProtectedRoute>} />
         <Route path="/terminos" element={<><Navbar /><TermsOfService /><Footer /></>} />

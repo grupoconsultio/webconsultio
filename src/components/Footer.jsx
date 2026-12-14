@@ -132,6 +132,12 @@ const Footer = () => {
                 </a>
               </li>
               <li>
+                <Link to="/informes" className="text-white/60 hover:text-[var(--color-brand-cyan)] transition-colors flex items-center justify-between group py-1">
+                  <span>Informes</span>
+                  <ArrowUpRight size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+                </Link>
+              </li>
+              <li>
                 <a href="#contact" className="text-white/60 hover:text-white transition-colors flex items-center justify-between group py-1">
                   <span>Contacto Directo</span>
                   <ArrowUpRight size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
