@@ -86,7 +86,7 @@ const Footer = () => {
             {/* Olivia-style Social Pills */}
             <div className="flex flex-wrap items-center gap-3">
               <a
-                href="https://www.linkedin.com/in/grupoconsultio"
+                href="https://www.linkedin.com/company/grupo-consultio/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-5 py-2.5 rounded-full border border-white/10 bg-white/5 hover:border-[var(--color-brand-cyan)] hover:text-[var(--color-brand-cyan)] text-white/80 text-xs font-display font-bold uppercase tracking-wider transition-all duration-300 flex items-center gap-2"
