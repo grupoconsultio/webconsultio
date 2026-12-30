@@ -25,9 +25,19 @@ import { fetchLinkedinEmbeds } from '../services/linkedinEmbedsService';
 
 const SocialPostCard = ({ post, onInteract }) => {
   const [slideIdx, setSlideIdx] = useState(0);
+  const videoRef = useRef(null);
   const mediaList = normalizePostMedia(post);
   const hasCarousel = mediaList.length > 1;
   const currentMedia = mediaList[slideIdx] || mediaList[0] || null;
+
+  useEffect(() => {
+    if (currentMedia?.type === 'video' && videoRef.current) {
+      const vid = videoRef.current;
+      vid.defaultMuted = true;
+      vid.muted = true;
+      vid.play().catch(() => {});
+    }
+  }, [currentMedia?.url, currentMedia?.type]);
 
   const isIg = (post.platform || '').toLowerCase() === 'instagram';
   const PlatformIcon = isIg ? Instagram : Linkedin;
@@ -58,6 +68,7 @@ const SocialPostCard = ({ post, onInteract }) => {
           {currentMedia ? (
             currentMedia.type === 'video' ? (
               <video
+                ref={videoRef}
                 key={currentMedia.url}
                 src={currentMedia.url}
                 poster={currentMedia.poster || undefined}
@@ -67,6 +78,10 @@ const SocialPostCard = ({ post, onInteract }) => {
                 controls
                 playsInline
                 preload="auto"
+                onLoadedData={(e) => {
+                  e.currentTarget.muted = true;
+                  e.currentTarget.play().catch(() => {});
+                }}
                 onClick={() => onInteract?.()}
                 onVolumeChange={(e) => {
                   if (!e.currentTarget.muted) onInteract?.();
@@ -221,7 +236,6 @@ const SocialPostCard = ({ post, onInteract }) => {
 const SocialLinkedinCard = ({ item, onInteract }) => (
   <div
     className="olivia-card overflow-hidden flex flex-col justify-between h-full"
-    onMouseEnter={() => onInteract?.()}
     onTouchStart={() => onInteract?.()}
   >
     <div className="px-5 py-3.5 bg-[#041B1F]/90 border-b border-white/10 flex items-center justify-between gap-2">
@@ -252,14 +266,30 @@ const SocialFeed = () => {
   const [filter, setFilter] = useState('all'); // 'all' | 'instagram' | 'linkedin'
   const [loading, setLoading] = useState(true);
   const swiperRef = useRef(null);
+  const resumeTimerRef = useRef(null);
 
   const pauseCarouselOnInteract = () => {
     try {
       swiperRef.current?.autoplay?.stop();
+      if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+      // Reanudar automáticamente tras 12s sin interacción para que no quede congelado para siempre
+      resumeTimerRef.current = setTimeout(() => {
+        try {
+          swiperRef.current?.autoplay?.start();
+        } catch {
+          // ignore
+        }
+      }, 12000);
     } catch {
       // ignore
     }
   };
+
+  useEffect(() => {
+    return () => {
+      if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -399,7 +429,7 @@ const SocialFeed = () => {
             pagination={{ clickable: true }}
             autoplay={{
               delay: 4200,
-              disableOnInteraction: true,
+              disableOnInteraction: false,
               pauseOnMouseEnter: true
             }}
             breakpoints={{
