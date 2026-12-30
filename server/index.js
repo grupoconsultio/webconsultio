@@ -1170,6 +1170,109 @@ app.post('/api/newsletter/broadcast', async (req, res) => {
 });
 
 
+// ==============================================================================
+// INSTAGRAM GRAPH API FEED (Caché en memoria 30 min para carga instantánea)
+// ==============================================================================
+let igFeedCache = { posts: null, updatedAt: 0 };
+const IG_CACHE_TTL_MS = 30 * 60 * 1000;
+
+function formatIgPost(item) {
+  const rawCaption = (item.caption || '').trim();
+  const firstLine = rawCaption.split('\n').find(l => l.trim().length > 0) || 'Publicación en @grupoconsultio';
+  const cleanTitle = firstLine.length > 78 ? firstLine.slice(0, 75).trim() + '...' : firstLine;
+
+  let media = [];
+  if (item.media_type === 'CAROUSEL_ALBUM' && Array.isArray(item.children?.data) && item.children.data.length > 0) {
+    media = item.children.data
+      .filter(c => c.media_url || c.thumbnail_url)
+      .map(c => ({
+        url: c.media_url || c.thumbnail_url,
+        type: c.media_type === 'VIDEO' ? 'video' : 'image'
+      }));
+  } else if (item.media_type === 'VIDEO') {
+    if (item.media_url || item.thumbnail_url) {
+      media = [{ url: item.media_url || item.thumbnail_url, type: 'video', poster: item.thumbnail_url }];
+    }
+  } else if (item.media_url) {
+    media = [{ url: item.media_url, type: 'image' }];
+  }
+
+  let formattedDate = '';
+  try {
+    if (item.timestamp) {
+      formattedDate = new Date(item.timestamp).toLocaleDateString('es-AR', {
+        month: 'long',
+        year: 'numeric'
+      });
+      formattedDate = formattedDate.charAt(0).toUpperCase() + formattedDate.slice(1);
+    }
+  } catch (e) {}
+
+  const tag =
+    item.media_type === 'CAROUSEL_ALBUM'
+      ? 'Carrusel'
+      : item.media_type === 'VIDEO'
+      ? 'Reel / Video'
+      : '';
+
+  return {
+    id: `ig_${item.id}`,
+    platform: 'instagram',
+    title: cleanTitle,
+    caption: rawCaption,
+    postUrl: item.permalink || 'https://www.instagram.com/grupoconsultio/',
+    media,
+    imageUrl: media[0]?.url || '',
+    date: formattedDate,
+    tag,
+    createdAt: item.timestamp || new Date().toISOString(),
+    isLiveIg: true
+  };
+}
+
+app.get('/api/instagram/feed', async (req, res) => {
+  const igToken = process.env.IG_ACCESS_TOKEN;
+  const igUserId = process.env.IG_USER_ID || '17841472658980336';
+
+  if (!igToken) {
+    return res.json({ success: true, configured: false, posts: [] });
+  }
+
+  const forceRefresh = req.query.refresh === '1';
+  const now = Date.now();
+
+  if (!forceRefresh && igFeedCache.posts && (now - igFeedCache.updatedAt) < IG_CACHE_TTL_MS) {
+    return res.json({ success: true, configured: true, cached: true, posts: igFeedCache.posts });
+  }
+
+  try {
+    const fields = 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,children{id,media_type,media_url,thumbnail_url}';
+    const url = `https://graph.facebook.com/v21.0/${encodeURIComponent(igUserId)}/media?fields=${encodeURIComponent(fields)}&limit=9&access_token=${encodeURIComponent(igToken)}`;
+
+    const response = await fetch(url);
+    const json = await response.json();
+
+    if (!response.ok || json.error) {
+      console.error('[Instagram API] Error:', json.error || response.statusText);
+      if (igFeedCache.posts) {
+        return res.json({ success: true, configured: true, stale: true, posts: igFeedCache.posts });
+      }
+      return res.status(502).json({ success: false, configured: true, error: json.error?.message || 'Error consultando Meta API', posts: [] });
+    }
+
+    const formatted = (json.data || []).map(formatIgPost).filter(p => p.media.length > 0);
+    igFeedCache = { posts: formatted, updatedAt: now };
+
+    return res.json({ success: true, configured: true, cached: false, posts: formatted });
+  } catch (err) {
+    console.error('[Instagram API] Excepción:', err.message);
+    if (igFeedCache.posts) {
+      return res.json({ success: true, configured: true, stale: true, posts: igFeedCache.posts });
+    }
+    return res.status(500).json({ success: false, configured: true, error: err.message, posts: [] });
+  }
+});
+
 // Servir archivos estáticos del frontend si existe la carpeta dist
 const possibleDistPaths = [
   path.join(__dirname, 'dist'),

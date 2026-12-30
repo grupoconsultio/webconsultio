@@ -56,6 +56,7 @@ const SocialPostCard = ({ post, idx }) => {
               <video
                 key={currentMedia.url}
                 src={currentMedia.url}
+                poster={currentMedia.poster || undefined}
                 controls
                 playsInline
                 preload="metadata"
@@ -207,11 +208,30 @@ const SocialFeed = () => {
 
   useEffect(() => {
     let mounted = true;
-    fetchSocialPosts().then((list) => {
-      if (mounted && list) {
-        setPosts(list);
+
+    Promise.all([
+      fetchSocialPosts().catch(() => []),
+      fetch('/api/instagram/feed')
+        .then((r) => (r.ok ? r.json() : { configured: false, posts: [] }))
+        .catch(() => ({ configured: false, posts: [] }))
+    ]).then(([manualPosts, igRes]) => {
+      if (!mounted) return;
+      const liveIgPosts = igRes?.configured && Array.isArray(igRes.posts) ? igRes.posts : [];
+
+      if (liveIgPosts.length > 0) {
+        // Combinar posts en vivo de Instagram con posts de LinkedIn/manuales (excluyendo el placeholder estático de IG)
+        const nonPlaceholderManual = (manualPosts || []).filter(
+          (p) => p.id !== 'social-papa-2026'
+        );
+        const combined = [...liveIgPosts, ...nonPlaceholderManual].sort((a, b) =>
+          (b.createdAt || '').localeCompare(a.createdAt || '')
+        );
+        setPosts(combined);
+      } else if (manualPosts && manualPosts.length > 0) {
+        setPosts(manualPosts);
       }
     });
+
     return () => {
       mounted = false;
     };
