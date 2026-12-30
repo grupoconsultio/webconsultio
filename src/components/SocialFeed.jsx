@@ -11,7 +11,6 @@ import {
   Images
 } from 'lucide-react';
 import {
-  fetchSocialPosts,
   INITIAL_SOCIAL_POSTS,
   INSTAGRAM_URL,
   LINKEDIN_URL,
@@ -203,46 +202,34 @@ const SocialPostCard = ({ post, idx }) => {
 };
 
 const SocialFeed = () => {
-  const [posts, setPosts] = useState(INITIAL_SOCIAL_POSTS);
-  const [filter, setFilter] = useState('all'); // 'all' | 'instagram' | 'linkedin'
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let mounted = true;
 
-    Promise.all([
-      fetchSocialPosts().catch(() => []),
-      fetch('/api/instagram/feed')
-        .then((r) => (r.ok ? r.json() : { configured: false, posts: [] }))
-        .catch(() => ({ configured: false, posts: [] }))
-    ]).then(([manualPosts, igRes]) => {
-      if (!mounted) return;
-      const liveIgPosts = igRes?.configured && Array.isArray(igRes.posts) ? igRes.posts : [];
-
-      if (liveIgPosts.length > 0) {
-        // Combinar posts en vivo de Instagram con posts de LinkedIn/manuales (excluyendo el placeholder estático de IG)
-        const nonPlaceholderManual = (manualPosts || []).filter(
-          (p) => p.id !== 'social-papa-2026'
-        );
-        const combined = [...liveIgPosts, ...nonPlaceholderManual].sort((a, b) =>
-          (b.createdAt || '').localeCompare(a.createdAt || '')
-        );
-        setPosts(combined);
-      } else if (manualPosts && manualPosts.length > 0) {
-        setPosts(manualPosts);
-      }
-    });
+    fetch('/api/instagram/feed')
+      .then((r) => (r.ok ? r.json() : { configured: false, posts: [] }))
+      .catch(() => ({ configured: false, posts: [] }))
+      .then((igRes) => {
+        if (!mounted) return;
+        const liveIgPosts = igRes?.configured && Array.isArray(igRes.posts) ? igRes.posts : [];
+        if (liveIgPosts.length > 0) {
+          setPosts(liveIgPosts);
+        } else {
+          setPosts(INITIAL_SOCIAL_POSTS);
+        }
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
 
     return () => {
       mounted = false;
     };
   }, []);
 
-  const filteredPosts = posts.filter((post) => {
-    if (filter === 'all') return true;
-    return (post.platform || '').toLowerCase() === filter;
-  });
-
-  if (posts.length === 0) return null;
+  if (!loading && posts.length === 0) return null;
 
   return (
     <section id="redes" className="py-16 md:py-24 bg-brand-bg relative overflow-hidden">
@@ -281,33 +268,20 @@ const SocialFeed = () => {
           </div>
         </div>
 
-        {/* Filter Pills */}
-        <div className="flex flex-wrap items-center gap-2 mb-8">
-          {[
-            { key: 'all', label: 'Todas' },
-            { key: 'instagram', label: 'Instagram' },
-            { key: 'linkedin', label: 'LinkedIn' }
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setFilter(tab.key)}
-              className={`px-5 py-2 rounded-full text-xs font-display font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer ${
-                filter === tab.key
-                  ? 'bg-[var(--color-brand-cyan)] text-[#041B1F] shadow-[0_2px_15px_rgba(40,230,255,0.28)]'
-                  : 'bg-white/5 text-white/60 hover:text-white border border-white/10'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
         {/* Posts Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-          {filteredPosts.slice(0, 6).map((post, idx) => (
-            <SocialPostCard key={post.id} post={post} idx={idx} />
-          ))}
-        </div>
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="olivia-card h-96 animate-pulse bg-[#072B30]/40" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+            {posts.slice(0, 6).map((post, idx) => (
+              <SocialPostCard key={post.id} post={post} idx={idx} />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
