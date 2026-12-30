@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Instagram,
@@ -23,7 +23,7 @@ import {
 } from '../services/socialPostsService';
 import { fetchLinkedinEmbeds } from '../services/linkedinEmbedsService';
 
-const SocialPostCard = ({ post }) => {
+const SocialPostCard = ({ post, onInteract }) => {
   const [slideIdx, setSlideIdx] = useState(0);
   const mediaList = normalizePostMedia(post);
   const hasCarousel = mediaList.length > 1;
@@ -36,17 +36,22 @@ const SocialPostCard = ({ post }) => {
   const prevSlide = (e) => {
     e.preventDefault();
     e.stopPropagation();
+    onInteract?.();
     setSlideIdx((prev) => (prev === 0 ? mediaList.length - 1 : prev - 1));
   };
 
   const nextSlide = (e) => {
     e.preventDefault();
     e.stopPropagation();
+    onInteract?.();
     setSlideIdx((prev) => (prev === mediaList.length - 1 ? 0 : prev + 1));
   };
 
   return (
-    <div className="olivia-card overflow-hidden flex flex-col justify-between group h-full">
+    <div
+      className="olivia-card overflow-hidden flex flex-col justify-between group h-full"
+      onTouchStart={() => onInteract?.()}
+    >
       <div>
         {/* Media Container con proporción de feed (4:5) y object-contain para no cortar la imagen */}
         <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#031518] border-b border-white/10">
@@ -62,6 +67,10 @@ const SocialPostCard = ({ post }) => {
                 controls
                 playsInline
                 preload="auto"
+                onClick={() => onInteract?.()}
+                onVolumeChange={(e) => {
+                  if (!e.currentTarget.muted) onInteract?.();
+                }}
                 className="w-full h-full object-contain bg-black swiper-no-swiping"
               />
             ) : (
@@ -152,6 +161,7 @@ const SocialPostCard = ({ post }) => {
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
+                      onInteract?.();
                       setSlideIdx(i);
                     }}
                     aria-label={`Slide ${i + 1}`}
@@ -208,8 +218,12 @@ const SocialPostCard = ({ post }) => {
   );
 };
 
-const SocialLinkedinCard = ({ item }) => (
-  <div className="olivia-card overflow-hidden flex flex-col justify-between h-full">
+const SocialLinkedinCard = ({ item, onInteract }) => (
+  <div
+    className="olivia-card overflow-hidden flex flex-col justify-between h-full"
+    onMouseEnter={() => onInteract?.()}
+    onTouchStart={() => onInteract?.()}
+  >
     <div className="px-5 py-3.5 bg-[#041B1F]/90 border-b border-white/10 flex items-center justify-between gap-2">
       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-display font-bold uppercase tracking-wider bg-[#074F57]/60 border border-[var(--color-brand-cyan)]/40 text-[var(--color-brand-cyan)]">
         <Linkedin size={11} />
@@ -237,6 +251,15 @@ const SocialFeed = () => {
   const [linkedinEmbeds, setLinkedinEmbeds] = useState([]);
   const [filter, setFilter] = useState('all'); // 'all' | 'instagram' | 'linkedin'
   const [loading, setLoading] = useState(true);
+  const swiperRef = useRef(null);
+
+  const pauseCarouselOnInteract = () => {
+    try {
+      swiperRef.current?.autoplay?.stop();
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -363,6 +386,9 @@ const SocialFeed = () => {
           </div>
         ) : (
           <Swiper
+            onSwiper={(swiper) => {
+              swiperRef.current = swiper;
+            }}
             modules={[Autoplay, Pagination, Navigation]}
             navigation={{
               prevEl: '#swiper-prev-social',
@@ -373,7 +399,7 @@ const SocialFeed = () => {
             pagination={{ clickable: true }}
             autoplay={{
               delay: 4200,
-              disableOnInteraction: false,
+              disableOnInteraction: true,
               pauseOnMouseEnter: true
             }}
             breakpoints={{
@@ -385,9 +411,9 @@ const SocialFeed = () => {
             {combinedItems.map((item) => (
               <SwiperSlide key={item.data.id} style={{ height: 'auto' }}>
                 {item.kind === 'linkedin' ? (
-                  <SocialLinkedinCard item={item.data} />
+                  <SocialLinkedinCard item={item.data} onInteract={pauseCarouselOnInteract} />
                 ) : (
-                  <SocialPostCard post={item.data} />
+                  <SocialPostCard post={item.data} onInteract={pauseCarouselOnInteract} />
                 )}
               </SwiperSlide>
             ))}
