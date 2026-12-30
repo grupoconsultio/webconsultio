@@ -10,10 +10,11 @@ import {
   Images
 } from 'lucide-react';
 import { Swiper, SwiperSlide } from 'swiper/react';
-import { Autoplay, Pagination, Navigation } from 'swiper/modules';
+import { Autoplay, Pagination, Navigation, EffectCoverflow } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/pagination';
 import 'swiper/css/navigation';
+import 'swiper/css/effect-coverflow';
 
 import {
   INITIAL_SOCIAL_POSTS,
@@ -31,12 +32,37 @@ const SocialPostCard = ({ post, onInteract }) => {
   const currentMedia = mediaList[slideIdx] || mediaList[0] || null;
 
   useEffect(() => {
-    if (currentMedia?.type === 'video' && videoRef.current) {
-      const vid = videoRef.current;
+    const vid = videoRef.current;
+    if (currentMedia?.type !== 'video' || !vid) return;
+
+    const tryPlay = () => {
       vid.defaultMuted = true;
       vid.muted = true;
-      vid.play().catch(() => {});
+      const p = vid.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    };
+
+    tryPlay();
+
+    // Reproducir automáticamente al entrar en pantalla o al cambiar de slide
+    let observer;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              tryPlay();
+            }
+          });
+        },
+        { threshold: 0.25 }
+      );
+      observer.observe(vid);
     }
+
+    return () => {
+      if (observer) observer.disconnect();
+    };
   }, [currentMedia?.url, currentMedia?.type]);
 
   const isIg = (post.platform || '').toLowerCase() === 'instagram';
@@ -78,6 +104,10 @@ const SocialPostCard = ({ post, onInteract }) => {
                 controls
                 playsInline
                 preload="auto"
+                onCanPlay={(e) => {
+                  e.currentTarget.muted = true;
+                  e.currentTarget.play().catch(() => {});
+                }}
                 onLoadedData={(e) => {
                   e.currentTarget.muted = true;
                   e.currentTarget.play().catch(() => {});
@@ -133,7 +163,7 @@ const SocialPostCard = ({ post, onInteract }) => {
                   {slideIdx + 1}/{mediaList.length}
                 </span>
               )}
-              {!hasCarousel && currentMedia?.type === 'video' && (
+              {!hasCarousel && currentMedia?.type === 'video' && !post.tag && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/70 border border-white/15 text-white text-[10px] font-display font-bold uppercase">
                   <Film size={10} className="text-[var(--color-brand-cyan)]" />
                   Video
@@ -419,7 +449,18 @@ const SocialFeed = () => {
             onSwiper={(swiper) => {
               swiperRef.current = swiper;
             }}
-            modules={[Autoplay, Pagination, Navigation]}
+            modules={[Autoplay, Pagination, Navigation, EffectCoverflow]}
+            effect="coverflow"
+            grabCursor={true}
+            coverflowEffect={{
+              rotate: 10,
+              stretch: 0,
+              depth: 100,
+              modifier: 1,
+              slideShadows: false
+            }}
+            speed={850}
+            loop={combinedItems.length >= 4}
             navigation={{
               prevEl: '#swiper-prev-social',
               nextEl: '#swiper-next-social'
@@ -428,7 +469,7 @@ const SocialFeed = () => {
             slidesPerView={1}
             pagination={{ clickable: true }}
             autoplay={{
-              delay: 4200,
+              delay: 2800,
               disableOnInteraction: false,
               pauseOnMouseEnter: true
             }}
