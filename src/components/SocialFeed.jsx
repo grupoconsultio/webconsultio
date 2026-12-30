@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import {
   ArrowUpRight,
   Instagram,
@@ -10,6 +9,12 @@ import {
   Film,
   Images
 } from 'lucide-react';
+import { Swiper, SwiperSlide } from 'swiper/react';
+import { Autoplay, Pagination, Navigation } from 'swiper/modules';
+import 'swiper/css';
+import 'swiper/css/pagination';
+import 'swiper/css/navigation';
+
 import {
   INITIAL_SOCIAL_POSTS,
   INSTAGRAM_URL,
@@ -18,7 +23,7 @@ import {
 } from '../services/socialPostsService';
 import { fetchLinkedinEmbeds } from '../services/linkedinEmbedsService';
 
-const SocialPostCard = ({ post, idx }) => {
+const SocialPostCard = ({ post }) => {
   const [slideIdx, setSlideIdx] = useState(0);
   const mediaList = normalizePostMedia(post);
   const hasCarousel = mediaList.length > 1;
@@ -41,16 +46,10 @@ const SocialPostCard = ({ post, idx }) => {
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.45, delay: idx * 0.08 }}
-      className="olivia-card overflow-hidden flex flex-col justify-between group"
-    >
+    <div className="olivia-card overflow-hidden flex flex-col justify-between group h-full">
       <div>
-        {/* Media / Carousel Container */}
-        <div className="relative h-56 w-full overflow-hidden bg-[#041B1F] border-b border-white/10">
+        {/* Media Container con proporción de feed (4:5) y object-contain para no cortar la imagen */}
+        <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#031518] border-b border-white/10">
           {currentMedia ? (
             currentMedia.type === 'video' ? (
               <video
@@ -60,13 +59,13 @@ const SocialPostCard = ({ post, idx }) => {
                 controls
                 playsInline
                 preload="metadata"
-                className="w-full h-full object-contain bg-black"
+                className="w-full h-full object-contain bg-black swiper-no-swiping"
               />
             ) : (
               <img
                 src={currentMedia.url}
                 alt={post.title}
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-90 group-hover:opacity-100"
+                className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-[1.02]"
               />
             )
           ) : (
@@ -79,16 +78,12 @@ const SocialPostCard = ({ post, idx }) => {
             </div>
           )}
 
-          {currentMedia?.type !== 'video' && (
-            <div className="absolute inset-0 bg-gradient-to-t from-[#041B1F]/80 via-transparent to-transparent pointer-events-none" />
-          )}
-
           {/* Top badges */}
           <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-display font-bold uppercase tracking-wider backdrop-blur-md border ${
                 isIg
-                  ? 'bg-black/65 border-white/20 text-white'
+                  ? 'bg-black/70 border-white/20 text-white'
                   : 'bg-[#041B1F]/85 border-[var(--color-brand-cyan)]/40 text-[var(--color-brand-cyan)]'
               }`}
             >
@@ -98,13 +93,13 @@ const SocialPostCard = ({ post, idx }) => {
 
             <div className="flex items-center gap-1.5">
               {hasCarousel && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/65 border border-white/15 text-white text-[10px] font-mono">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/70 border border-white/15 text-white text-[10px] font-mono">
                   <Images size={10} className="text-[var(--color-brand-cyan)]" />
                   {slideIdx + 1}/{mediaList.length}
                 </span>
               )}
               {!hasCarousel && currentMedia?.type === 'video' && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/65 border border-white/15 text-white text-[10px] font-display font-bold uppercase">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/70 border border-white/15 text-white text-[10px] font-display font-bold uppercase">
                   <Film size={10} className="text-[var(--color-brand-cyan)]" />
                   Video
                 </span>
@@ -117,28 +112,28 @@ const SocialPostCard = ({ post, idx }) => {
             </div>
           </div>
 
-          {/* Carousel Arrows */}
+          {/* Inner Carousel Arrows */}
           {hasCarousel && (
             <>
               <button
                 type="button"
                 onClick={prevSlide}
-                aria-label="Anterior"
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-[var(--color-brand-cyan)] text-white hover:text-[#041B1F] border border-white/20 flex items-center justify-center transition-colors cursor-pointer z-10"
+                aria-label="Placa anterior"
+                className="swiper-no-swiping absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/65 hover:bg-[var(--color-brand-cyan)] text-white hover:text-[#041B1F] border border-white/20 flex items-center justify-center transition-colors cursor-pointer z-10"
               >
                 <ChevronLeft size={16} />
               </button>
               <button
                 type="button"
                 onClick={nextSlide}
-                aria-label="Siguiente"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-[var(--color-brand-cyan)] text-white hover:text-[#041B1F] border border-white/20 flex items-center justify-center transition-colors cursor-pointer z-10"
+                aria-label="Placa siguiente"
+                className="swiper-no-swiping absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/65 hover:bg-[var(--color-brand-cyan)] text-white hover:text-[#041B1F] border border-white/20 flex items-center justify-center transition-colors cursor-pointer z-10"
               >
                 <ChevronRight size={16} />
               </button>
 
               {/* Dots */}
-              <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10 bg-black/45 px-2.5 py-1 rounded-full backdrop-blur-sm">
+              <div className="swiper-no-swiping absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10 bg-black/55 px-2.5 py-1 rounded-full backdrop-blur-sm">
                 {mediaList.map((_, i) => (
                   <button
                     key={i}
@@ -162,9 +157,9 @@ const SocialPostCard = ({ post, idx }) => {
         </div>
 
         {/* Content */}
-        <div className="p-6">
+        <div className="p-5">
           {post.date && (
-            <div className="flex items-center gap-1.5 text-[11px] font-mono text-white/45 mb-2.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-mono text-white/45 mb-2">
               <Calendar size={11} className="text-[var(--color-brand-cyan)]" />
               <span>{post.date}</span>
             </div>
@@ -175,11 +170,11 @@ const SocialPostCard = ({ post, idx }) => {
             rel="noopener noreferrer"
             className="block"
           >
-            <h3 className="text-lg font-display font-bold text-white leading-snug mb-2.5 group-hover:text-[var(--color-brand-cyan)] transition-colors">
+            <h3 className="text-base md:text-lg font-display font-bold text-white leading-snug mb-2 group-hover:text-[var(--color-brand-cyan)] transition-colors line-clamp-2">
               {post.title}
             </h3>
           </a>
-          <p className="text-sm text-white/70 font-sans leading-relaxed line-clamp-3">
+          <p className="text-xs md:text-sm text-white/70 font-sans leading-relaxed line-clamp-2">
             {post.caption}
           </p>
         </div>
@@ -190,7 +185,7 @@ const SocialPostCard = ({ post, idx }) => {
         href={targetUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="px-6 py-4 border-t border-white/10 flex items-center justify-between text-xs font-display font-bold uppercase tracking-wider text-white/75 hover:text-[var(--color-brand-cyan)] transition-colors"
+        className="px-5 py-3.5 border-t border-white/10 flex items-center justify-between text-xs font-display font-bold uppercase tracking-wider text-white/75 hover:text-[var(--color-brand-cyan)] transition-colors"
       >
         <span>Ver publicación</span>
         <ArrowUpRight
@@ -198,18 +193,12 @@ const SocialPostCard = ({ post, idx }) => {
           className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
         />
       </a>
-    </motion.div>
+    </div>
   );
 };
 
-const SocialLinkedinCard = ({ item, idx }) => (
-  <motion.div
-    initial={{ opacity: 0, y: 18 }}
-    whileInView={{ opacity: 1, y: 0 }}
-    viewport={{ once: true }}
-    transition={{ duration: 0.45, delay: idx * 0.08 }}
-    className="olivia-card overflow-hidden flex flex-col justify-between"
-  >
+const SocialLinkedinCard = ({ item }) => (
+  <div className="olivia-card overflow-hidden flex flex-col justify-between h-full">
     <div className="px-5 py-3.5 bg-[#041B1F]/90 border-b border-white/10 flex items-center justify-between gap-2">
       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-display font-bold uppercase tracking-wider bg-[#074F57]/60 border border-[var(--color-brand-cyan)]/40 text-[var(--color-brand-cyan)]">
         <Linkedin size={11} />
@@ -220,16 +209,16 @@ const SocialLinkedinCard = ({ item, idx }) => (
       </span>
     </div>
 
-    <div className="flex-1 bg-white min-h-[380px]">
+    <div className="flex-1 bg-white min-h-[430px]">
       <iframe
         src={item.embedUrl}
         title={item.title || 'Publicación de LinkedIn'}
-        className="w-full h-[400px] border-0"
+        className="w-full h-full min-h-[430px] border-0 swiper-no-swiping"
         loading="lazy"
         allowFullScreen
       />
     </div>
-  </motion.div>
+  </div>
 );
 
 const SocialFeed = () => {
@@ -268,11 +257,10 @@ const SocialFeed = () => {
     if (filter === 'instagram') return posts.map((p) => ({ kind: 'post', data: p }));
     if (filter === 'linkedin') return linkedinEmbeds.map((l) => ({ kind: 'linkedin', data: l }));
 
-    const all = [
+    return [
       ...linkedinEmbeds.map((l) => ({ kind: 'linkedin', data: l, createdAt: l.createdAt || '' })),
       ...posts.map((p) => ({ kind: 'post', data: p, createdAt: p.createdAt || '' }))
     ].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-    return all;
   })();
 
   if (!loading && combinedItems.length === 0) return null;
@@ -281,7 +269,7 @@ const SocialFeed = () => {
     <section id="redes" className="py-16 md:py-24 bg-brand-bg relative overflow-hidden">
       <div className="container mx-auto px-6 md:px-12 relative z-10">
         {/* Header */}
-        <div className="mb-10 md:mb-12 border-b border-white/10 pb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div className="mb-8 md:mb-10 border-b border-white/10 pb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div>
             <div className="olivia-tag mb-4">
               <span className="w-2 h-2 rounded-full bg-[var(--color-brand-lime)] shadow-[0_0_8px_#BEFF0A]" />
@@ -311,6 +299,24 @@ const SocialFeed = () => {
               <Linkedin size={14} />
               <span>LinkedIn</span>
             </a>
+
+            {/* Controles del carrusel */}
+            <div className="flex items-center gap-2 ml-1">
+              <button
+                id="swiper-prev-social"
+                aria-label="Publicación anterior"
+                className="w-10 h-10 rounded-full border border-white/15 bg-white/5 hover:bg-[var(--color-brand-cyan)] hover:text-[#041B1F] hover:border-[var(--color-brand-cyan)] transition-all flex items-center justify-center text-white cursor-pointer"
+              >
+                ←
+              </button>
+              <button
+                id="swiper-next-social"
+                aria-label="Publicación siguiente"
+                className="w-10 h-10 rounded-full border border-white/15 bg-white/5 hover:bg-[var(--color-brand-cyan)] hover:text-[#041B1F] hover:border-[var(--color-brand-cyan)] transition-all flex items-center justify-center text-white cursor-pointer"
+              >
+                →
+              </button>
+            </div>
           </div>
         </div>
 
@@ -337,23 +343,44 @@ const SocialFeed = () => {
           </div>
         )}
 
-        {/* Posts Grid */}
+        {/* Carrusel horizontal en una sola fila */}
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
             {[1, 2, 3].map((n) => (
-              <div key={n} className="olivia-card h-96 animate-pulse bg-[#072B30]/40" />
+              <div key={n} className="olivia-card h-[480px] animate-pulse bg-[#072B30]/40" />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-            {combinedItems.slice(0, 6).map((item, idx) =>
-              item.kind === 'linkedin' ? (
-                <SocialLinkedinCard key={item.data.id} item={item.data} idx={idx} />
-              ) : (
-                <SocialPostCard key={item.data.id} post={item.data} idx={idx} />
-              )
-            )}
-          </div>
+          <Swiper
+            modules={[Autoplay, Pagination, Navigation]}
+            navigation={{
+              prevEl: '#swiper-prev-social',
+              nextEl: '#swiper-next-social'
+            }}
+            spaceBetween={24}
+            slidesPerView={1}
+            pagination={{ clickable: true }}
+            autoplay={{
+              delay: 4200,
+              disableOnInteraction: false,
+              pauseOnMouseEnter: true
+            }}
+            breakpoints={{
+              640: { slidesPerView: 2 },
+              1024: { slidesPerView: 3 }
+            }}
+            className="pb-14 flex items-stretch"
+          >
+            {combinedItems.map((item) => (
+              <SwiperSlide key={item.data.id} style={{ height: 'auto' }}>
+                {item.kind === 'linkedin' ? (
+                  <SocialLinkedinCard item={item.data} />
+                ) : (
+                  <SocialPostCard post={item.data} />
+                )}
+              </SwiperSlide>
+            ))}
+          </Swiper>
         )}
       </div>
     </section>
