@@ -1,12 +1,205 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowUpRight, Instagram, Linkedin, Calendar } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Instagram,
+  Linkedin,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Film,
+  Images
+} from 'lucide-react';
 import {
   fetchSocialPosts,
   INITIAL_SOCIAL_POSTS,
   INSTAGRAM_URL,
-  LINKEDIN_URL
+  LINKEDIN_URL,
+  normalizePostMedia
 } from '../services/socialPostsService';
+
+const SocialPostCard = ({ post, idx }) => {
+  const [slideIdx, setSlideIdx] = useState(0);
+  const mediaList = normalizePostMedia(post);
+  const hasCarousel = mediaList.length > 1;
+  const currentMedia = mediaList[slideIdx] || mediaList[0] || null;
+
+  const isIg = (post.platform || '').toLowerCase() === 'instagram';
+  const PlatformIcon = isIg ? Instagram : Linkedin;
+  const targetUrl = post.postUrl || (isIg ? INSTAGRAM_URL : LINKEDIN_URL);
+
+  const prevSlide = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setSlideIdx((prev) => (prev === 0 ? mediaList.length - 1 : prev - 1));
+  };
+
+  const nextSlide = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setSlideIdx((prev) => (prev === mediaList.length - 1 ? 0 : prev + 1));
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      transition={{ duration: 0.45, delay: idx * 0.08 }}
+      className="olivia-card overflow-hidden flex flex-col justify-between group"
+    >
+      <div>
+        {/* Media / Carousel Container */}
+        <div className="relative h-56 w-full overflow-hidden bg-[#041B1F] border-b border-white/10">
+          {currentMedia ? (
+            currentMedia.type === 'video' ? (
+              <video
+                key={currentMedia.url}
+                src={currentMedia.url}
+                controls
+                playsInline
+                preload="metadata"
+                className="w-full h-full object-contain bg-black"
+              />
+            ) : (
+              <img
+                src={currentMedia.url}
+                alt={post.title}
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-90 group-hover:opacity-100"
+              />
+            )
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-[#074F57] via-[#04282D] to-[#041B1F] flex items-center justify-center">
+              <img
+                src="/brand/isologo-cyan-lime.png"
+                alt="Consultio"
+                className="w-16 h-16 opacity-60 object-contain"
+              />
+            </div>
+          )}
+
+          {currentMedia?.type !== 'video' && (
+            <div className="absolute inset-0 bg-gradient-to-t from-[#041B1F]/80 via-transparent to-transparent pointer-events-none" />
+          )}
+
+          {/* Top badges */}
+          <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-display font-bold uppercase tracking-wider backdrop-blur-md border ${
+                isIg
+                  ? 'bg-black/65 border-white/20 text-white'
+                  : 'bg-[#041B1F]/85 border-[var(--color-brand-cyan)]/40 text-[var(--color-brand-cyan)]'
+              }`}
+            >
+              <PlatformIcon size={11} />
+              <span>{isIg ? 'Instagram' : 'LinkedIn'}</span>
+            </span>
+
+            <div className="flex items-center gap-1.5">
+              {hasCarousel && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/65 border border-white/15 text-white text-[10px] font-mono">
+                  <Images size={10} className="text-[var(--color-brand-cyan)]" />
+                  {slideIdx + 1}/{mediaList.length}
+                </span>
+              )}
+              {!hasCarousel && currentMedia?.type === 'video' && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/65 border border-white/15 text-white text-[10px] font-display font-bold uppercase">
+                  <Film size={10} className="text-[var(--color-brand-cyan)]" />
+                  Video
+                </span>
+              )}
+              {post.tag && (
+                <span className="px-2.5 py-1 rounded-full bg-[var(--color-brand-lime)]/95 text-[#041B1F] text-[10px] font-display font-bold uppercase tracking-wider">
+                  {post.tag}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Carousel Arrows */}
+          {hasCarousel && (
+            <>
+              <button
+                type="button"
+                onClick={prevSlide}
+                aria-label="Anterior"
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-[var(--color-brand-cyan)] text-white hover:text-[#041B1F] border border-white/20 flex items-center justify-center transition-colors cursor-pointer z-10"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={nextSlide}
+                aria-label="Siguiente"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-[var(--color-brand-cyan)] text-white hover:text-[#041B1F] border border-white/20 flex items-center justify-center transition-colors cursor-pointer z-10"
+              >
+                <ChevronRight size={16} />
+              </button>
+
+              {/* Dots */}
+              <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10 bg-black/45 px-2.5 py-1 rounded-full backdrop-blur-sm">
+                {mediaList.map((_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setSlideIdx(i);
+                    }}
+                    aria-label={`Slide ${i + 1}`}
+                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                      i === slideIdx
+                        ? 'w-4 bg-[var(--color-brand-cyan)]'
+                        : 'w-1.5 bg-white/40 hover:bg-white/70'
+                    }`}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Content */}
+        <div className="p-6">
+          {post.date && (
+            <div className="flex items-center gap-1.5 text-[11px] font-mono text-white/45 mb-2.5">
+              <Calendar size={11} className="text-[var(--color-brand-cyan)]" />
+              <span>{post.date}</span>
+            </div>
+          )}
+          <a
+            href={targetUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block"
+          >
+            <h3 className="text-lg font-display font-bold text-white leading-snug mb-2.5 group-hover:text-[var(--color-brand-cyan)] transition-colors">
+              {post.title}
+            </h3>
+          </a>
+          <p className="text-sm text-white/70 font-sans leading-relaxed line-clamp-3">
+            {post.caption}
+          </p>
+        </div>
+      </div>
+
+      {/* Footer Link */}
+      <a
+        href={targetUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="px-6 py-4 border-t border-white/10 flex items-center justify-between text-xs font-display font-bold uppercase tracking-wider text-white/75 hover:text-[var(--color-brand-cyan)] transition-colors"
+      >
+        <span>Ver publicación</span>
+        <ArrowUpRight
+          size={15}
+          className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+        />
+      </a>
+    </motion.div>
+  );
+};
 
 const SocialFeed = () => {
   const [posts, setPosts] = useState(INITIAL_SOCIAL_POSTS);
@@ -91,92 +284,9 @@ const SocialFeed = () => {
 
         {/* Posts Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-          {filteredPosts.slice(0, 6).map((post, idx) => {
-            const isIg = (post.platform || '').toLowerCase() === 'instagram';
-            const PlatformIcon = isIg ? Instagram : Linkedin;
-            const targetUrl = post.postUrl || (isIg ? INSTAGRAM_URL : LINKEDIN_URL);
-
-            return (
-              <motion.a
-                key={post.id}
-                href={targetUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                initial={{ opacity: 0, y: 18 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.45, delay: idx * 0.08 }}
-                className="olivia-card overflow-hidden flex flex-col justify-between group cursor-pointer"
-              >
-                <div>
-                  {/* Cover Image */}
-                  <div className="relative h-48 w-full overflow-hidden bg-[#041B1F] border-b border-white/10">
-                    {post.imageUrl ? (
-                      <img
-                        src={post.imageUrl}
-                        alt={post.title}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-85 group-hover:opacity-100"
-                      />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-[#074F57] via-[#04282D] to-[#041B1F] flex items-center justify-center">
-                        <img
-                          src="/brand/isologo-cyan-lime.png"
-                          alt="Consultio"
-                          className="w-16 h-16 opacity-60 object-contain"
-                        />
-                      </div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#041B1F]/90 via-transparent to-transparent pointer-events-none" />
-
-                    {/* Top badges */}
-                    <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-display font-bold uppercase tracking-wider backdrop-blur-md border ${
-                          isIg
-                            ? 'bg-black/60 border-white/20 text-white'
-                            : 'bg-[#041B1F]/80 border-[var(--color-brand-cyan)]/40 text-[var(--color-brand-cyan)]'
-                        }`}
-                      >
-                        <PlatformIcon size={11} />
-                        <span>{isIg ? 'Instagram' : 'LinkedIn'}</span>
-                      </span>
-
-                      {post.tag && (
-                        <span className="px-2.5 py-1 rounded-full bg-[var(--color-brand-lime)]/90 text-[#041B1F] text-[10px] font-display font-bold uppercase tracking-wider">
-                          {post.tag}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Content */}
-                  <div className="p-6">
-                    {post.date && (
-                      <div className="flex items-center gap-1.5 text-[11px] font-mono text-white/45 mb-2.5">
-                        <Calendar size={11} className="text-[var(--color-brand-cyan)]" />
-                        <span>{post.date}</span>
-                      </div>
-                    )}
-                    <h3 className="text-lg font-display font-bold text-white leading-snug mb-2.5 group-hover:text-[var(--color-brand-cyan)] transition-colors">
-                      {post.title}
-                    </h3>
-                    <p className="text-sm text-white/70 font-sans leading-relaxed line-clamp-3">
-                      {post.caption}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Footer */}
-                <div className="px-6 py-4 border-t border-white/10 flex items-center justify-between text-xs font-display font-bold uppercase tracking-wider text-white/75 group-hover:text-[var(--color-brand-cyan)] transition-colors">
-                  <span>Ver publicación</span>
-                  <ArrowUpRight
-                    size={15}
-                    className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                  />
-                </div>
-              </motion.a>
-            );
-          })}
+          {filteredPosts.slice(0, 6).map((post, idx) => (
+            <SocialPostCard key={post.id} post={post} idx={idx} />
+          ))}
         </div>
       </div>
     </section>

@@ -8,14 +8,20 @@ import {
   Upload,
   Loader2,
   Share2,
-  Pencil
+  Pencil,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Film,
+  Images
 } from 'lucide-react';
 import {
   fetchSocialPosts,
   createSocialPost,
   updateSocialPost,
   deleteSocialPost,
-  uploadSocialImage,
+  uploadSocialMedia,
+  normalizePostMedia,
   INSTAGRAM_URL,
   LINKEDIN_URL
 } from '../services/socialPostsService';
@@ -25,7 +31,6 @@ const EMPTY_FORM = {
   title: '',
   caption: '',
   postUrl: '',
-  imageUrl: '',
   date: '',
   tag: ''
 };
@@ -36,8 +41,10 @@ const AdminSocialModule = () => {
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [imageFile, setImageFile] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+
+  // Lista de slides del carrusel (pueden ser ya subidos { url, type } o nuevos { file, previewUrl, type })
+  const [mediaItems, setMediaItems] = useState([]);
 
   const loadPosts = async () => {
     setLoading(true);
@@ -55,7 +62,7 @@ const AdminSocialModule = () => {
 
   const openAdd = () => {
     setEditingId(null);
-    setImageFile(null);
+    setMediaItems([]);
     setForm({
       ...EMPTY_FORM,
       date: new Date().toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })
@@ -65,17 +72,58 @@ const AdminSocialModule = () => {
 
   const openEdit = (post) => {
     setEditingId(post.id);
-    setImageFile(null);
+    const existingMedia = normalizePostMedia(post).map((m) => ({
+      url: m.url,
+      type: m.type || 'image',
+      isExisting: true
+    }));
+    setMediaItems(existingMedia);
     setForm({
       platform: post.platform || 'instagram',
       title: post.title || '',
       caption: post.caption || '',
       postUrl: post.postUrl || '',
-      imageUrl: post.imageUrl || '',
       date: post.date || '',
       tag: post.tag || ''
     });
     setShowModal(true);
+  };
+
+  const handleFilesSelected = (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    const newItems = files.map((file) => {
+      const isVideo =
+        (file.type || '').startsWith('video/') ||
+        /\.(mp4|webm|mov|m4v)$/i.test(file.name || '');
+      return {
+        file,
+        previewUrl: URL.createObjectURL(file),
+        type: isVideo ? 'video' : 'image',
+        name: file.name,
+        isExisting: false
+      };
+    });
+
+    setMediaItems((prev) => [...prev, ...newItems]);
+    e.target.value = '';
+  };
+
+  const removeMediaItem = (index) => {
+    setMediaItems((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const moveMediaItem = (index, direction) => {
+    setMediaItems((prev) => {
+      const target = index + direction;
+      if (target < 0 || target >= prev.length) return prev;
+      const copy = [...prev];
+      const temp = copy[index];
+      copy[index] = copy[target];
+      copy[target] = temp;
+      return copy;
+    });
   };
 
   const handleSave = async (e) => {
@@ -84,10 +132,23 @@ const AdminSocialModule = () => {
 
     setSaving(true);
     try {
-      let finalImageUrl = form.imageUrl.trim();
-      if (imageFile) {
-        finalImageUrl = await uploadSocialImage(imageFile);
+      const uploadedMedia = [];
+      for (const item of mediaItems) {
+        if (item.isExisting && item.url) {
+          uploadedMedia.push({ url: item.url, type: item.type || 'image' });
+        } else if (item.file) {
+          const uploaded = await uploadSocialMedia(item.file);
+          if (uploaded && uploaded.url) {
+            uploadedMedia.push(uploaded);
+          }
+        }
       }
+
+      if (uploadedMedia.length === 0) {
+        uploadedMedia.push({ url: '/brand/fondo-1.png', type: 'image' });
+      }
+
+      const firstImage = uploadedMedia.find((m) => m.type === 'image');
 
       const payload = {
         platform: form.platform,
@@ -96,7 +157,8 @@ const AdminSocialModule = () => {
         postUrl:
           form.postUrl.trim() ||
           (form.platform === 'instagram' ? INSTAGRAM_URL : LINKEDIN_URL),
-        imageUrl: finalImageUrl || '/brand/fondo-1.png',
+        media: uploadedMedia,
+        imageUrl: firstImage ? firstImage.url : uploadedMedia[0].url,
         date: form.date.trim() || 'Reciente',
         tag: form.tag.trim()
       };
@@ -131,7 +193,7 @@ const AdminSocialModule = () => {
             Publicaciones en Redes Sociales
           </h3>
           <p className="text-xs text-white/60 mt-1">
-            Cargá los últimos posteos de Instagram y LinkedIn para mostrarlos automáticamente en la página principal.
+            Cargá posteos simples, carruseles de varias placas o videos de Instagram y LinkedIn para mostrarlos en la web principal.
           </p>
         </div>
 
@@ -155,6 +217,9 @@ const AdminSocialModule = () => {
           {posts.map((post) => {
             const isIg = (post.platform || '').toLowerCase() === 'instagram';
             const Icon = isIg ? Instagram : Linkedin;
+            const mediaList = normalizePostMedia(post);
+            const cover = mediaList[0];
+
             return (
               <div
                 key={post.id}
@@ -162,23 +227,46 @@ const AdminSocialModule = () => {
               >
                 <div>
                   <div className="h-36 bg-[#041B1F] relative overflow-hidden border-b border-white/10">
-                    {post.imageUrl && (
+                    {cover && cover.type === 'video' ? (
+                      <video
+                        src={cover.url}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="w-full h-full object-cover opacity-85"
+                      />
+                    ) : cover ? (
                       <img
-                        src={post.imageUrl}
+                        src={cover.url}
                         alt={post.title}
                         className="w-full h-full object-cover opacity-85"
                       />
-                    )}
-                    <div className="absolute top-3 left-3 flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/70 border border-white/15 text-[10px] font-display font-bold uppercase text-white">
-                        <Icon size={11} />
-                        <span>{isIg ? 'Instagram' : 'LinkedIn'}</span>
-                      </span>
-                      {post.tag && (
-                        <span className="px-2 py-0.5 rounded-full bg-[var(--color-brand-lime)] text-[#041B1F] text-[10px] font-display font-bold uppercase">
-                          {post.tag}
+                    ) : null}
+
+                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/70 border border-white/15 text-[10px] font-display font-bold uppercase text-white">
+                          <Icon size={11} />
+                          <span>{isIg ? 'Instagram' : 'LinkedIn'}</span>
                         </span>
-                      )}
+                        {post.tag && (
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--color-brand-lime)] text-[#041B1F] text-[10px] font-display font-bold uppercase">
+                            {post.tag}
+                          </span>
+                        )}
+                      </div>
+
+                      {mediaList.length > 1 ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[10px] font-mono text-[var(--color-brand-cyan)]">
+                          <Images size={10} />
+                          {mediaList.length}
+                        </span>
+                      ) : cover?.type === 'video' ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[10px] font-display font-bold uppercase text-[var(--color-brand-cyan)]">
+                          <Film size={10} />
+                          Video
+                        </span>
+                      ) : null}
                     </div>
                   </div>
 
@@ -225,12 +313,12 @@ const AdminSocialModule = () => {
       {/* Modal Agregar / Editar */}
       {showModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#072B30] border border-white/15 rounded-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-xl bg-[#072B30] border border-white/15 rounded-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <h3 className="text-lg font-display font-bold text-white mb-1">
               {editingId ? 'Editar Publicación' : 'Agregar Publicación de Redes'}
             </h3>
             <p className="text-xs text-white/60 mb-5">
-              Se mostrará en la sección "Lo último en nuestras redes" de la página principal.
+              Podés subir una imagen, un video o varias placas/videos juntos para armar un carrusel deslizable.
             </p>
 
             <form onSubmit={handleSave} className="space-y-4">
@@ -305,20 +393,106 @@ const AdminSocialModule = () => {
                 </div>
               </div>
 
+              {/* Multimedia: Imágenes y Videos (Carrusel) */}
               <div>
-                <label className="block text-xs font-display font-bold uppercase text-white/70 mb-1">Imagen / Placa (Opcional)</label>
-                <label className="flex items-center justify-center gap-2 border-2 border-dashed border-white/20 rounded-xl p-3.5 cursor-pointer hover:border-[var(--color-brand-cyan)] transition-colors bg-[#041B1F]/60">
-                  <Upload size={15} className="text-[var(--color-brand-cyan)]" />
-                  <span className="text-xs text-white/80">
-                    {imageFile ? imageFile.name : 'Subir imagen desde tu computadora'}
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-display font-bold uppercase text-white/70">
+                    Imágenes y/o Videos ({mediaItems.length} {mediaItems.length === 1 ? 'archivo' : 'archivos'})
+                  </label>
+                  {mediaItems.length > 1 && (
+                    <span className="text-[11px] text-[var(--color-brand-cyan)] font-mono">
+                      Modo Carrusel activado
+                    </span>
+                  )}
+                </div>
+
+                <label className="flex items-center justify-center gap-2 border-2 border-dashed border-white/20 rounded-xl p-4 cursor-pointer hover:border-[var(--color-brand-cyan)] transition-colors bg-[#041B1F]/60">
+                  <Upload size={16} className="text-[var(--color-brand-cyan)]" />
+                  <span className="text-xs text-white/80 text-center">
+                    Seleccionar una o varias imágenes / videos (MP4, WebM, JPG, PNG)
                   </span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/*,video/mp4,video/webm,video/quicktime"
+                    multiple
                     className="hidden"
-                    onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+                    onChange={handleFilesSelected}
                   />
                 </label>
+
+                {mediaItems.length > 0 && (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 mt-3">
+                    {mediaItems.map((item, idx) => {
+                      const src = item.previewUrl || item.url;
+                      return (
+                        <div
+                          key={idx}
+                          className="relative group rounded-xl overflow-hidden bg-[#041B1F] border border-white/15 aspect-square"
+                        >
+                          {item.type === 'video' ? (
+                            <video
+                              src={src}
+                              muted
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <img
+                              src={src}
+                              alt={`Slide ${idx + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                          )}
+
+                          {/* Número de orden y tipo */}
+                          <div className="absolute top-1.5 left-1.5 flex items-center gap-1">
+                            <span className="px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-mono text-white">
+                              {idx + 1}
+                            </span>
+                            {item.type === 'video' && (
+                              <span className="p-0.5 rounded bg-black/75 text-[var(--color-brand-cyan)]">
+                                <Film size={10} />
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Botón eliminar */}
+                          <button
+                            type="button"
+                            onClick={() => removeMediaItem(idx)}
+                            className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-rose-600/90 text-white flex items-center justify-center opacity-90 hover:opacity-100 cursor-pointer"
+                            title="Quitar"
+                          >
+                            <X size={11} />
+                          </button>
+
+                          {/* Flechas para reordenar */}
+                          {mediaItems.length > 1 && (
+                            <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => moveMediaItem(idx, -1)}
+                                className="w-5 h-5 rounded bg-black/70 text-white flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                                title="Mover a la izquierda"
+                              >
+                                <ChevronLeft size={12} />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === mediaItems.length - 1}
+                                onClick={() => moveMediaItem(idx, 1)}
+                                className="w-5 h-5 rounded bg-black/70 text-white flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                                title="Mover a la derecha"
+                              >
+                                <ChevronRight size={12} />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
@@ -335,7 +509,7 @@ const AdminSocialModule = () => {
                   className="px-5 py-2.5 rounded-full bg-[var(--color-brand-cyan)] text-[#041B1F] font-display font-bold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-                  <span>{saving ? 'Guardando...' : editingId ? 'Guardar Cambios' : 'Publicar'}</span>
+                  <span>{saving ? 'Subiendo y guardando...' : editingId ? 'Guardar Cambios' : 'Publicar'}</span>
                 </button>
               </div>
             </form>

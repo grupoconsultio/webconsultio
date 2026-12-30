@@ -97,23 +97,42 @@ export async function fetchSocialPosts() {
   return result;
 }
 
-export async function uploadSocialImage(file) {
-  if (!file) return '';
+export async function uploadSocialMedia(file) {
+  if (!file) return null;
+  const isVideo = (file.type || '').startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(file.name || '');
+  const mediaType = isVideo ? 'video' : 'image';
+
   try {
     const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const storageRef = ref(storage, `social_posts/${Date.now()}_${cleanName}`);
     await uploadBytes(storageRef, file);
-    return await getDownloadURL(storageRef);
+    const url = await getDownloadURL(storageRef);
+    return { url, type: mediaType };
   } catch (err) {
     console.warn('Fallo subida a Firebase Storage, intentando /api/upload:', err?.message || err);
     const formData = new FormData();
     formData.append('file', file);
     formData.append('folderId', 'social_posts');
     const res = await fetch('/api/upload', { method: 'POST', body: formData });
-    if (!res.ok) throw new Error('No se pudo subir la imagen.');
+    if (!res.ok) throw new Error('No se pudo subir el archivo multimedia.');
     const data = await res.json();
-    return data.url || data.fileUrl;
+    return { url: data.url || data.fileUrl, type: mediaType };
   }
+}
+
+export async function uploadSocialImage(file) {
+  const res = await uploadSocialMedia(file);
+  return res ? res.url : '';
+}
+
+export function normalizePostMedia(post) {
+  if (Array.isArray(post?.media) && post.media.length > 0) {
+    return post.media.filter((m) => m && m.url);
+  }
+  if (post?.imageUrl) {
+    return [{ url: post.imageUrl, type: 'image' }];
+  }
+  return [];
 }
 
 export async function createSocialPost(postData) {
@@ -166,3 +185,4 @@ export async function deleteSocialPost(id) {
     // ignore
   }
 }
+
