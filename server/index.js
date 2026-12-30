@@ -1187,11 +1187,15 @@ function formatIgPost(item) {
       .filter(c => c.media_url || c.thumbnail_url)
       .map(c => ({
         url: c.media_url || c.thumbnail_url,
-        type: c.media_type === 'VIDEO' ? 'video' : 'image'
+        type: c.media_type === 'VIDEO' && c.media_url ? 'video' : 'image',
+        isReelCover: c.media_type === 'VIDEO' && !c.media_url
       }));
   } else if (item.media_type === 'VIDEO') {
-    if (item.media_url || item.thumbnail_url) {
-      media = [{ url: item.media_url || item.thumbnail_url, type: 'video', poster: item.thumbnail_url }];
+    if (item.media_url) {
+      media = [{ url: item.media_url, type: 'video', poster: item.thumbnail_url }];
+    } else if (item.thumbnail_url) {
+      // Meta restringe media_url en algunos Reels (ej. música con derechos); mostramos portada clickable al Reel
+      media = [{ url: item.thumbnail_url, type: 'image', isReelCover: true }];
     }
   } else if (item.media_url) {
     media = [{ url: item.media_url, type: 'image' }];

@@ -7,7 +7,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Film,
-  Images
+  Images,
+  Play
 } from 'lucide-react';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Pagination, Navigation, EffectCoverflow } from 'swiper/modules';
@@ -123,7 +124,7 @@ const SocialPostCard = ({ post, onInteract }) => {
                 href={targetUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block w-full h-full cursor-pointer"
+                className="block w-full h-full cursor-pointer relative"
                 aria-label={`Ver ${post.title} en ${isIg ? 'Instagram' : 'LinkedIn'}`}
               >
                 <img
@@ -131,6 +132,13 @@ const SocialPostCard = ({ post, onInteract }) => {
                   alt={post.title}
                   className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-[1.02]"
                 />
+                {currentMedia.isReelCover && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/15 group-hover:bg-black/30 transition-colors">
+                    <div className="w-14 h-14 rounded-full bg-[#041B1F]/85 border border-[var(--color-brand-cyan)]/60 text-[var(--color-brand-cyan)] flex items-center justify-center shadow-[0_0_25px_rgba(40,230,255,0.35)] group-hover:scale-110 transition-transform">
+                      <Play size={22} className="ml-0.5 fill-current" />
+                    </div>
+                  </div>
+                )}
               </a>
             )
           ) : (
