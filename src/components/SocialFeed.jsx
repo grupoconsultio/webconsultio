@@ -451,11 +451,12 @@ const SocialFeed = () => {
             }}
             modules={[Autoplay, Pagination, Navigation, EffectCoverflow]}
             effect="coverflow"
+            centeredSlides={true}
             grabCursor={true}
             coverflowEffect={{
-              rotate: 10,
-              stretch: 0,
-              depth: 100,
+              rotate: 18,
+              stretch: -24,
+              depth: 140,
               modifier: 1,
               slideShadows: false
             }}
@@ -465,7 +466,7 @@ const SocialFeed = () => {
               prevEl: '#swiper-prev-social',
               nextEl: '#swiper-next-social'
             }}
-            spaceBetween={24}
+            spaceBetween={32}
             slidesPerView={1}
             pagination={{ clickable: true }}
             autoplay={{
@@ -474,10 +475,10 @@ const SocialFeed = () => {
               pauseOnMouseEnter: true
             }}
             breakpoints={{
-              640: { slidesPerView: 2 },
-              1024: { slidesPerView: 3 }
+              640: { slidesPerView: 2, spaceBetween: 32 },
+              1024: { slidesPerView: 3, spaceBetween: 44 }
             }}
-            className="pb-14 flex items-stretch"
+            className="pb-14 pt-4 flex items-stretch !overflow-hidden"
           >
             {combinedItems.map((item) => (
               <SwiperSlide key={item.data.id} style={{ height: 'auto' }}>
