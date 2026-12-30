@@ -17,7 +17,7 @@ export const INITIAL_INFORMES = [
     date: 'Noviembre - Diciembre 2026',
     pages: 9,
     fileSize: '1.21 MB',
-    sampleInfo: '1.458 casos · Encuesta web CAWI · República Argentina (16+)',
+    sampleInfo: '1.458 casos · Encuesta web · República Argentina (16+)',
     fileUrl: '/informes/uso-de-la-ia.pdf',
     downloadName: 'Grupo_Consultio_Informe_Uso_de_la_IA_2026.pdf',
     createdAt: '2026-12-01T12:00:00.000Z',

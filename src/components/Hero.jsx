@@ -99,7 +99,7 @@ const Hero = () => {
             </h1>
 
             <p className="text-base md:text-lg font-normal text-white/80 max-w-2xl leading-relaxed mb-8 font-sans">
-              Acompañamos a gobiernos y organizaciones privadas en la toma de decisiones. Desarrollamos estudios de opinión, tableros de control y diagnósticos organizacionales para mejorar el impacto y la gestión.
+              Acompañamos a gobiernos y organizaciones privadas en la toma de decisiones. Desarrollamos estudios de opinión, tableros de control, diagnósticos organizacionales y sistemas a medida para mejorar el impacto y la gestión.
             </p>
 
             {/* Pill Action Buttons */}
