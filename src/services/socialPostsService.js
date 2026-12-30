@@ -97,11 +97,47 @@ export async function fetchSocialPosts() {
   return result;
 }
 
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Error leyendo el archivo'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export async function uploadSocialMedia(file) {
   if (!file) return null;
   const isVideo = (file.type || '').startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(file.name || '');
   const mediaType = isVideo ? 'video' : 'image';
 
+  let dataUrl = '';
+  try {
+    dataUrl = await fileToDataUrl(file);
+  } catch (e) {
+    console.warn('No se pudo convertir a DataURL:', e);
+  }
+
+  // 1. Intento principal: Servidor Express /api/upload (MySQL + /uploads/)
+  if (dataUrl) {
+    try {
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: file.name, dataUrl })
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.url) {
+          return { url: json.url, type: mediaType };
+        }
+      }
+    } catch (err) {
+      console.warn('Fallo subida a /api/upload, intentando Firebase Storage:', err?.message || err);
+    }
+  }
+
+  // 2. Intento secundario: Firebase Storage
   try {
     const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const storageRef = ref(storage, `social_posts/${Date.now()}_${cleanName}`);
@@ -109,15 +145,15 @@ export async function uploadSocialMedia(file) {
     const url = await getDownloadURL(storageRef);
     return { url, type: mediaType };
   } catch (err) {
-    console.warn('Fallo subida a Firebase Storage, intentando /api/upload:', err?.message || err);
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('folderId', 'social_posts');
-    const res = await fetch('/api/upload', { method: 'POST', body: formData });
-    if (!res.ok) throw new Error('No se pudo subir el archivo multimedia.');
-    const data = await res.json();
-    return { url: data.url || data.fileUrl, type: mediaType };
+    console.warn('Fallo subida a Firebase Storage:', err?.message || err);
   }
+
+  // 3. Fallback: DataURL si es liviano (< 450KB)
+  if (dataUrl && dataUrl.length < 450000) {
+    return { url: dataUrl, type: mediaType };
+  }
+
+  throw new Error('No se pudo subir el archivo multimedia. Verifica tu conexión o el tamaño del archivo.');
 }
 
 export async function uploadSocialImage(file) {

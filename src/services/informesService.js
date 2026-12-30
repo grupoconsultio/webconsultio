@@ -91,22 +91,49 @@ export async function fetchPublicInformes() {
   return result;
 }
 
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Error leyendo el archivo'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export async function uploadInformePdf(file) {
   if (!file) return '';
+  let dataUrl = '';
+  try {
+    dataUrl = await fileToDataUrl(file);
+  } catch (e) {
+    console.warn('No se pudo leer PDF:', e);
+  }
+
+  // 1. Intento principal: Servidor /api/upload
+  if (dataUrl) {
+    try {
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: file.name, dataUrl })
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.url) return json.url;
+      }
+    } catch (err) {
+      console.warn('Fallo subida PDF a /api/upload, intentando Firebase Storage:', err?.message || err);
+    }
+  }
+
+  // 2. Intento secundario: Firebase Storage
   try {
     const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const storageRef = ref(storage, `public_reports/${Date.now()}_${cleanName}`);
     await uploadBytes(storageRef, file);
     return await getDownloadURL(storageRef);
   } catch (err) {
-    console.warn('Fallo subida a Firebase Storage, intentando /api/upload:', err?.message || err);
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('folderId', 'public_reports');
-    const res = await fetch('/api/upload', { method: 'POST', body: formData });
-    if (!res.ok) throw new Error('No se pudo subir el archivo PDF.');
-    const data = await res.json();
-    return data.url || data.fileUrl;
+    throw new Error('No se pudo subir el archivo PDF.');
   }
 }
 
