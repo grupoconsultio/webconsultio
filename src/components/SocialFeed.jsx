@@ -56,17 +56,28 @@ const SocialPostCard = ({ post }) => {
                 key={currentMedia.url}
                 src={currentMedia.url}
                 poster={currentMedia.poster || undefined}
+                autoPlay
+                muted
+                loop
                 controls
                 playsInline
-                preload="metadata"
+                preload="auto"
                 className="w-full h-full object-contain bg-black swiper-no-swiping"
               />
             ) : (
-              <img
-                src={currentMedia.url}
-                alt={post.title}
-                className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-[1.02]"
-              />
+              <a
+                href={targetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block w-full h-full cursor-pointer"
+                aria-label={`Ver ${post.title} en ${isIg ? 'Instagram' : 'LinkedIn'}`}
+              >
+                <img
+                  src={currentMedia.url}
+                  alt={post.title}
+                  className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-[1.02]"
+                />
+              </a>
             )
           ) : (
             <div className="w-full h-full bg-gradient-to-br from-[#074F57] via-[#04282D] to-[#041B1F] flex items-center justify-center">
