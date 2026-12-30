@@ -16,6 +16,7 @@ import {
   LINKEDIN_URL,
   normalizePostMedia
 } from '../services/socialPostsService';
+import { fetchLinkedinEmbeds } from '../services/linkedinEmbedsService';
 
 const SocialPostCard = ({ post, idx }) => {
   const [slideIdx, setSlideIdx] = useState(0);
@@ -201,24 +202,56 @@ const SocialPostCard = ({ post, idx }) => {
   );
 };
 
+const SocialLinkedinCard = ({ item, idx }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 18 }}
+    whileInView={{ opacity: 1, y: 0 }}
+    viewport={{ once: true }}
+    transition={{ duration: 0.45, delay: idx * 0.08 }}
+    className="olivia-card overflow-hidden flex flex-col justify-between"
+  >
+    <div className="px-5 py-3.5 bg-[#041B1F]/90 border-b border-white/10 flex items-center justify-between gap-2">
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-display font-bold uppercase tracking-wider bg-[#074F57]/60 border border-[var(--color-brand-cyan)]/40 text-[var(--color-brand-cyan)]">
+        <Linkedin size={11} />
+        <span>LinkedIn</span>
+      </span>
+      <span className="text-xs font-display font-medium text-white/70 truncate">
+        {item.title || 'Grupo Consultio'}
+      </span>
+    </div>
+
+    <div className="flex-1 bg-white min-h-[380px]">
+      <iframe
+        src={item.embedUrl}
+        title={item.title || 'Publicación de LinkedIn'}
+        className="w-full h-[400px] border-0"
+        loading="lazy"
+        allowFullScreen
+      />
+    </div>
+  </motion.div>
+);
+
 const SocialFeed = () => {
   const [posts, setPosts] = useState([]);
+  const [linkedinEmbeds, setLinkedinEmbeds] = useState([]);
+  const [filter, setFilter] = useState('all'); // 'all' | 'instagram' | 'linkedin'
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let mounted = true;
 
-    fetch('/api/instagram/feed')
-      .then((r) => (r.ok ? r.json() : { configured: false, posts: [] }))
-      .catch(() => ({ configured: false, posts: [] }))
-      .then((igRes) => {
+    Promise.all([
+      fetch('/api/instagram/feed')
+        .then((r) => (r.ok ? r.json() : { configured: false, posts: [] }))
+        .catch(() => ({ configured: false, posts: [] })),
+      fetchLinkedinEmbeds().catch(() => [])
+    ])
+      .then(([igRes, liList]) => {
         if (!mounted) return;
         const liveIgPosts = igRes?.configured && Array.isArray(igRes.posts) ? igRes.posts : [];
-        if (liveIgPosts.length > 0) {
-          setPosts(liveIgPosts);
-        } else {
-          setPosts(INITIAL_SOCIAL_POSTS);
-        }
+        setPosts(liveIgPosts.length > 0 ? liveIgPosts : INITIAL_SOCIAL_POSTS);
+        setLinkedinEmbeds(Array.isArray(liList) ? liList : []);
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -229,7 +262,20 @@ const SocialFeed = () => {
     };
   }, []);
 
-  if (!loading && posts.length === 0) return null;
+  const hasLinkedin = linkedinEmbeds.length > 0;
+
+  const combinedItems = (() => {
+    if (filter === 'instagram') return posts.map((p) => ({ kind: 'post', data: p }));
+    if (filter === 'linkedin') return linkedinEmbeds.map((l) => ({ kind: 'linkedin', data: l }));
+
+    const all = [
+      ...linkedinEmbeds.map((l) => ({ kind: 'linkedin', data: l, createdAt: l.createdAt || '' })),
+      ...posts.map((p) => ({ kind: 'post', data: p, createdAt: p.createdAt || '' }))
+    ].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    return all;
+  })();
+
+  if (!loading && combinedItems.length === 0) return null;
 
   return (
     <section id="redes" className="py-16 md:py-24 bg-brand-bg relative overflow-hidden">
@@ -268,6 +314,29 @@ const SocialFeed = () => {
           </div>
         </div>
 
+        {/* Filter Pills (solo si hay embeds de LinkedIn cargados) */}
+        {hasLinkedin && (
+          <div className="flex flex-wrap items-center gap-2 mb-8">
+            {[
+              { key: 'all', label: 'Todas' },
+              { key: 'instagram', label: 'Instagram' },
+              { key: 'linkedin', label: 'LinkedIn' }
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setFilter(tab.key)}
+                className={`px-5 py-2 rounded-full text-xs font-display font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer ${
+                  filter === tab.key
+                    ? 'bg-[var(--color-brand-cyan)] text-[#041B1F] shadow-[0_2px_15px_rgba(40,230,255,0.28)]'
+                    : 'bg-white/5 text-white/60 hover:text-white border border-white/10'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Posts Grid */}
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
@@ -277,9 +346,13 @@ const SocialFeed = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-            {posts.slice(0, 6).map((post, idx) => (
-              <SocialPostCard key={post.id} post={post} idx={idx} />
-            ))}
+            {combinedItems.slice(0, 6).map((item, idx) =>
+              item.kind === 'linkedin' ? (
+                <SocialLinkedinCard key={item.data.id} item={item.data} idx={idx} />
+              ) : (
+                <SocialPostCard key={item.data.id} post={item.data} idx={idx} />
+              )
+            )}
           </div>
         )}
       </div>
